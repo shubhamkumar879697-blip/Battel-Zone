@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BATTLE ZONE</title>
+<style>
+:root{--lime:#b7ff3c;--glass:rgba(8,17,24,.78)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b20;font-family:system-ui,Arial;color:#fff;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;background:#8eaa83}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.panel{background:var(--glass);border:1px solid #ffffff30;border-radius:12px;padding:8px 11px;backdrop-filter:blur(5px);font-size:12px;box-shadow:0 4px 18px #0004}
+.brand{font-weight:1000;letter-spacing:2px;color:var(--lime);font-size:16px}.small{font-size:10px;color:#d1ddd8}
+#healthWrap{width:125px;height:8px;background:#5a3434;border-radius:9px;overflow:hidden;margin-top:5px}#health{height:100%;width:100%;background:#65ed71}
+#message{position:absolute;top:21%;left:50%;transform:translateX(-50%);font-size:clamp(20px,5vw,34px);font-weight:1000;text-align:center;text-shadow:0 3px 12px #000;white-space:nowrap}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stickArea{position:absolute;left:18px;bottom:24px;width:140px;height:140px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff40;pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:58px;height:58px;left:39px;top:39px;border-radius:50%;background:#d9f4d8a8;border:2px solid #fff9;box-shadow:0 3px 12px #0005}
+.actions{position:absolute;right:18px;bottom:24px;display:flex;align-items:flex-end;gap:12px;pointer-events:auto}
+.action{border:2px solid #ffffff75;border-radius:50%;background:#10212bd9;color:white;font-weight:900;display:grid;place-items:center;touch-action:none;box-shadow:0 4px 14px #0005}
+#fire{width:78px;height:78px;background:#d64a36e8;font-size:14px}#jump{width:57px;height:57px}#reload{width:48px;height:48px;font-size:10px}
+#start{position:fixed;inset:0;background:linear-gradient(#07151ac9,#07151ae8);display:grid;place-items:center;padding:22px}
+.card{max-width:430px;width:100%;text-align:center;background:#14242beF;border:1px solid #ffffff30;border-radius:22px;padding:26px 22px;box-shadow:0 15px 50px #0008}
+.card h1{font-size:clamp(35px,10vw,54px);line-height:1;margin:0;color:var(--lime);letter-spacing:2px;text-shadow:0 4px #42651a}
+.card p{color:#c6d2d0;line-height:1.5;font-size:14px}
+#play{border:0;border-radius:12px;background:var(--lime);color:#14200b;font-size:18px;font-weight:1000;padding:14px 30px;margin-top:8px;width:100%}
+#hint{font-size:11px;color:#a9b9b8;margin-top:13px}
+#end{display:none;position:fixed;inset:0;background:#061014d9;place-items:center;text-align:center;padding:24px}
+#end .card{background:#13252b}
+@media(min-width:700px){#stickArea{left:32px;bottom:32px} .actions{right:32px;bottom:32px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="brand">BATTLE ZONE</div><div class="small">BATTLE ROYALE • SOLO</div></div>
+  <div class="panel" style="text-align:right"><b id="alive">ENEMIES: 8</b><div class="small" id="zone">ZONE: 100%</div></div>
+  <div class="panel"><b id="ammo">AMMO: 30 / 90</b><div id="healthWrap"><div id="health"></div></div><div class="small" id="hptext">HP 100</div></div>
+ </div>
+ <div id="message"> </div>
+</div>
+<div id="controls">
+ <div id="stickArea"><div id="stick"></div></div>
+ <div class="actions"><button class="action" id="reload">RELOAD</button><button class="action" id="jump">JUMP</button><button class="action" id="fire">FIRE</button></div>
+</div>
+<div id="start"><div class="card"><h1>BATTLE<br>ZONE</h1><p>Drop into the arena, collect supplies, survive enemy bots and stay inside the shrinking safe zone.</p><p><b>Mobile:</b> left joystick to move • FIRE to shoot • JUMP to dodge</p><button id="play">START BATTLE</button><div id="hint">Original mini battle royale • 3D-style perspective</div></div></div>
+<div id="end"><div class="card"><h1 id="result">BOOYAH!</h1><p id="resultText">You survived the arena.</p><button id="again" style="border:0;border-radius:12px;background:var(--lime);padding:14px 25px;font-weight:1000;width:100%">PLAY AGAIN</button></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let W,H,dpr,player,enemies,bullets,trees,rocks,keys={},running=false,last=0,ammo=30,reserve=90,hp=100,zone=100,elapsed=0,fireCd=0,reloadT=0,jumpT=0,kills=0,joy={x:0,y:0},camera={x:0,y:0},gameOver=false;
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function reset(){player={x:0,y:0,angle:0,speed:0};enemies=Array.from({length:8},(_,i)=>({x:rand(-480,480),y:rand(-480,480),hp:100,alive:true,angle:0,cd:rand(.5,2),wander:rand(0,6)}));bullets=[];trees=[];rocks=[];for(let i=0;i<110;i++)trees.push({x:rand(-700,700),y:rand(-700,700),s:rand(.7,1.3)});for(let i=0;i<38;i++)rocks.push({x:rand(-650,650),y:rand(-650,650),s:rand(8,18)});ammo=30;reserve=90;hp=100;zone=100;elapsed=0;kills=0;gameOver=false;running=true;document.getElementById('end').style.display='none';document.getElementById('message').textContent='';}
+function project(x,y,z=0){let dx=x-camera.x,dy=y-camera.y;let f=620/(dy+780);return {x:W/2+dx*f,y:H*.52+(dy)*f*.75-z*f,scale:f}}
+function drawGround(){ctx.fillStyle='#79966e';ctx.fillRect(0,0,W,H);let step=100;for(let y=-900;y<900;y+=step){for(let x=-900;x<900;x+=step){let p=project(x,y);if(p.x<-100||p.x>W+100||p.y<-100||p.y>H+100)continue;ctx.fillStyle=((x/step+y/step)%2===0)?'#7f9e72':'#78956b';ctx.beginPath();ctx.ellipse(p.x,p.y,step*p.scale*.52,step*p.scale*.39,0,0,Math.PI*2);ctx.fill();}}
+ // dirt paths
+ ctx.strokeStyle='#b4a47a';ctx.lineWidth=14;ctx.beginPath();let a=project(-700,120),b=project(700,260);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+}
+function drawTree(t){let p=project(t.x,t.y);if(p.scale<.06)return;let s=t.s*p.scale;ctx.fillStyle='#4b3927';ctx.fillRect(p.x-3*s,p.y-25*s,6*s,26*s);ctx.fillStyle='#244f38';ctx.beginPath();ctx.arc(p.x,p.y-35*s,23*s,0,Math.PI*2);ctx.fill();ctx.fillStyle='#36734a';ctx.beginPath();ctx.arc(p.x-8*s,p.y-43*s,15*s,0,Math.PI*2);ctx.fill();}
+function drawRock(r){let p=project(r.x,r.y);ctx.fillStyle='#68736b';ctx.beginPath();ctx.ellipse(p.x,p.y,r.s*p.scale,r.s*.65*p.scale,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#929b8b';ctx.beginPath();ctx.ellipse(p.x-3*p.scale,p.y-3*p.scale,r.s*.55*p.scale,r.s*.3*p.scale,0,0,Math.PI*2);ctx.fill();}
+function drawPerson(o,isPlayer=false){let p=project(o.x,o.y,0);let s=clamp(p.scale,.22,1.5);let bob=isPlayer&&jumpT>0?Math.sin(jumpT*9)*15*s:0;ctx.save();ctx.translate(p.x,p.y-bob);ctx.scale(s,s);ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(0,2,12,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=isPlayer?'#233d52':'#6e2524';ctx.fillRect(-8,-27,16,25);ctx.fillStyle=isPlayer?'#d9b48b':'#c89b78';ctx.beginPath();ctx.arc(0,-33,7,0,Math.PI*2);ctx.fill();ctx.fillStyle=isPlayer?'#25313a':'#292929';ctx.fillRect(-8,-41,16,5);ctx.strokeStyle='#272c2d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(2,-20);ctx.lineTo(15,-22);ctx.stroke();ctx.restore();}
+function drawBullet(b){let p=project(b.x,b.y,12);ctx.fillStyle='#ffe98a';ctx.beginPath();ctx.arc(p.x,p.y,3*p.scale+1,0,Math.PI*2);ctx.fill();}
+function drawZone(){let radius=zone*7.2;let p=project(0,0);ctx.strokeStyle='#5edcff';ctx.lineWidth=3;ctx.setLineDash([12,8]);ctx.beginPath();ctx.ellipse(p.x,p.y,radius*1.15,radius*.8,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
+function render(){drawGround();let items=[...trees.map(o=>({o,fn:drawTree})),...rocks.map(o=>({o,fn:drawRock})),...enemies.filter(e=>e.alive).map(o=>({o,fn:()=>drawPerson(o)})),{o:player,fn:()=>drawPerson(player,true)}];items.sort((a,b)=>a.o.y-b.o.y);for(let it of items)it.fn(it.o);bullets.forEach(drawBullet);drawZone();let cp=project(player.x,player.y);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('YOU',cp.x,cp.y-48*cp.scale);}
+function shoot(){if(!running||reloadT>0||fireCd>0)return;if(ammo<=0){reload();return}ammo--;fireCd=.19;let angle=player.angle;bullets.push({x:player.x+Math.sin(angle)*18,y:player.y+Math.cos(angle)*18,vx:Math.sin(angle)*650,vy:Math.cos(angle)*650,life:1.3,owner:'p'});updateHud();}
+function reload(){if(reloadT>0||ammo===30||reserve<=0)return;reloadT=1.15;document.getElementById('message').textContent='RELOADING';}
+function finish(win){running=false;document.getElementById('result').textContent=win?'BOOYAH!':'GAME OVER';document.getElementById('resultText').textContent=win?'You are the last survivor. Great battle!':'You were eliminated. Try another drop!';document.getElementById('end').style.display='grid';}
+function update(dt){if(!running)return;elapsed+=dt;fireCd=Math.max(0,fireCd-dt);if(jumpT>0)jumpT-=dt;if(reloadT>0){reloadT-=dt;if(reloadT<=0){let n=Math.min(30-ammo,reserve);ammo+=n;reserve-=n;document.getElementById('message').textContent='';updateHud();}}
+let ix=joy.x+(keys.a?-1:0)+(keys.d?1:0),iy=joy.y+(keys.w?-1:0)+(keys.s?1:0);let len=Math.hypot(ix,iy);if(len>1){ix/=len;iy/=len}if(len>.08){player.x+=ix*190*dt;player.y+=iy*190*dt;player.angle=Math.atan2(ix,iy)}
+if(keys.ArrowLeft)player.angle-=2*dt;if(keys.ArrowRight)player.angle+=2*dt;
+camera.x+=(player.x-camera.x)*Math.min(1,dt*5);camera.y+=(player.y-camera.y)*Math.min(1,dt*5);
+zone=Math.max(28,100-elapsed*.42);if(Math.hypot(player.x,player.y)>zone*7.2){hp-=dt*5;if(hp<=0)finish(false)}
+for(let e of enemies){if(!e.alive)continue;e.cd-=dt;e.wander+=dt;let dx=player.x-e.x,dy=player.y-e.y,dist=Math.hypot(dx,dy);if(dist<390){e.angle=Math.atan2(dx,dy);if(dist>115){e.x+=dx/dist*65*dt;e.y+=dy/dist*65*dt}else if(e.cd<=0){hp-=7;e.cd=1.05;}}else{e.x+=Math.sin(e.wander)*22*dt;e.y+=Math.cos(e.wander*.8)*22*dt;}if(Math.hypot(e.x,e.y)>zone*7.2)e.hp-=dt*12;if(e.hp<=0)e.alive=false;}
+for(let b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.owner==='p'){for(let e of enemies){if(e.alive&&Math.hypot(b.x-e.x,b.y-e.y)<22){e.hp-=50;b.life=0;if(e.hp<=0){e.alive=false;kills++;}}}}}
+bullets=bullets.filter(b=>b.life>0);if(hp<=0)finish(false);if(enemies.every(e=>!e.alive))finish(true);
+updateHud();}
+function updateHud(){document.getElementById('ammo').textContent=`AMMO: ${ammo} / ${reserve}`;document.getElementById('health').style.width=clamp(hp,0,100)+'%';document.getElementById('hptext').textContent='HP '+Math.max(0,Math.ceil(hp));document.getElementById('alive').textContent='ENEMIES: '+enemies.filter(e=>e.alive).length;document.getElementById('zone').textContent='ZONE: '+Math.ceil(zone)+'%';}
+function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';reset()};
+document.getElementById('again').onclick=()=>{reset()};
+document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpT=.55});
+document.getElementById('reload').addEventListener('pointerdown',e=>{e.preventDefault();reload()});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')shoot();if(e.key==='r')reload();if(e.key==='Shift')jumpT=.55});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const area=document.getElementById('stickArea'),knob=document.getElementById('stick');let active=false;
+function joyMove(e){let r=area.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=47,l=Math.hypot(dx,dy);if(l>max){dx=dx/l*max;dy=dy/l*max}joy.x=dx/max;joy.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`}
+area.addEventListener('pointerdown',e=>{active=true;area.setPointerCapture(e.pointerId);joyMove(e)});area.addEventListener('pointermove',e=>{if(active)joyMove(e)});function joyEnd(){active=false;joy.x=joy.y=0;knob.style.transform=''}area.addEventListener('pointerup',joyEnd);area.addEventListener('pointercancel',joyEnd);
+})();
+</script>
+</body></html>
