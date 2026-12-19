@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<link rel="mainfrst"href="/Battel-Zone/manifest.json">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>BATTLE ZONE</title>
@@ -86,6 +87,9 @@ document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefa
 document.getElementById('reload').addEventListener('pointerdown',e=>{e.preventDefault();reload()});
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')shoot();if(e.key==='r')reload();if(e.key==='Shift')jumpT=.55});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+ <script>,'serviceWorker' in navigator,{
+ navigator.serviceWorker.register('/Battel-Zone/sw.js');}
+ </script>
 const area=document.getElementById('stickArea'),knob=document.getElementById('stick');let active=false;
 function joyMove(e){let r=area.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=47,l=Math.hypot(dx,dy);if(l>max){dx=dx/l*max;dy=dy/l*max}joy.x=dx/max;joy.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`}
 area.addEventListener('pointerdown',e=>{active=true;area.setPointerCapture(e.pointerId);joyMove(e)});area.addEventListener('pointermove',e=>{if(active)joyMove(e)});function joyEnd(){active=false;joy.x=joy.y=0;knob.style.transform=''}area.addEventListener('pointerup',joyEnd);area.addEventListener('pointercancel',joyEnd);
