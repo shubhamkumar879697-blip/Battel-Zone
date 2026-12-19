@@ -1,0 +1,8 @@
+{battel,zone}
+"name":"BattelZone",
+"short_name":"BattelZone",
+start_url,: /Battel-Zone/,
+"standalone", 
+"background_color":"#ffffff",
+"theme_color":"#000000"
+}
